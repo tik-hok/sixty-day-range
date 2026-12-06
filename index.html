@@ -70,6 +70,25 @@ tr.det>td{background:var(--panel);padding:16px;text-align:left}
 .leg .k.hl{border-top:2px dashed var(--up)}.leg .k.ll{border-top:2px dashed var(--dn)}
 .leg .dot{display:inline-block;width:9px;height:9px;border-radius:50%}.leg .dot.fu{background:var(--up)}.leg .dot.fd{background:var(--dn)}
 .dscroll{overflow-x:auto}
+.tabs{display:flex;gap:0;margin-top:22px;border-bottom:2px solid var(--line)}
+.tabs button{border:0;background:none;color:var(--mute);font:700 17px "Noto Sans TC",sans-serif;padding:10px 18px;min-height:48px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs button:focus-visible{outline:2px solid var(--up)}
+.dsec{border:1px solid var(--line);border-radius:12px;padding:16px clamp(12px,2vw,22px);margin-top:18px}
+.dsec h2{font:800 22px "Manrope","Noto Sans TC",sans-serif;margin:0 0 10px}
+.dnm{font-size:16px;font-weight:500;color:var(--mute)}
+.vrd{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.vrd div{padding:6px 12px;border-radius:8px;font-weight:700;font-size:15px}
+.vu{background:var(--up);color:#fff}.vd{background:var(--dn);color:#fff}.v0{background:var(--panel);color:var(--mute)}
+.chg{margin:0 0 12px;font-size:15px}
+.chg b{font-family:Manrope,"Noto Sans TC",sans-serif}
+.mute{color:var(--mute)}
+.dtab td.l,.dtab th.l{text-align:left}
+.dtab tr.hit-up td{background:var(--upz)}.dtab tr.hit-dn td{background:var(--dnz)}
+#days .det-in{max-width:none}
+#days .big{max-width:760px}
+.dtab .sub{display:none}
+@media (max-width:600px){.dtab .pc,.dtab .lg{display:none}.dtab .sub{display:block;font-size:11px;color:var(--mute);font-weight:500}.dtab th,.dtab td{padding:6px 5px}.dtab{font-size:14px}.dsec{padding:14px 8px}.dtab .hint{white-space:normal;font-size:11px}}
 .dtab{font:500 14px Manrope,"Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);border-radius:8px}
 .dtab th,.dtab td{padding:7px 10px;white-space:nowrap}
 th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
@@ -134,8 +153,11 @@ td .cd{font:800 18px "Manrope",sans-serif}
 <div class="chips" id="chips"></div>
 <div class="src" id="src"></div>
 
+<div class="tabs" role="tablist"><button data-v="sum" role="tab">總覽</button><button data-v="day" role="tab">每檔 20 日逐日明細</button></div>
+
 <div class="sum" id="sum"></div>
 
+<div id="vSum">
 <div class="mob-sort"><label class="lab" for="msort" style="margin:0">排序</label>
 <select id="msort"><option value="">輸入順序</option><option value="h">距高點（跌最深在前）</option><option value="l">距低點（漲最多在前）</option><option value="p">區間位置（最高在前）</option><option value="t">近 20 日走強在前</option></select></div>
 
@@ -152,6 +174,8 @@ td .cd{font:800 18px "Manrope",sans-serif}
 </tr></thead>
 <tbody id="tb"></tbody>
 </table>
+</div>
+<div id="days" hidden></div>
 <div class="empty" id="empty" hidden>還沒有股票，請在上方輸入代號。</div>
 
 <p class="note">
@@ -166,7 +190,7 @@ td .cd{font:800 18px "Manrope",sans-serif}
 <script>
 const KEY='sdr-v1';
 const $=id=>document.getElementById(id);
-let st={codes:['2330','2317','0050'],n:60,b:'hl',sort:''};
+let st={codes:['2330','2317','0050'],n:60,b:'hl',sort:'',view:'sum'};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.codes))st=Object.assign(st,s)}catch(e){}
 let rows={};   // code -> price rows (normalized) or {err}
 let names={};
@@ -271,10 +295,10 @@ function bigChart(ser){
 
 function detail(k){
   const ser=k.tr.ser;
-  const tbl=ser.slice().reverse().map(x=>'<tr><td>'+md(x.d)+'</td><td>'+fmtP(x.c)+'</td><td>'+fmtP(x.hi)+'</td><td class="'+(x.pH>0?'u':'d')+'">'+fmtPct(x.pH)+'</td><td>'+fmtP(x.lo)+'</td><td class="'+(x.pL>=0?'u':'d')+'">'+fmtPct(x.pL)+'</td><td>'+Math.round(x.pos*100)+'%</td><td>'+(x.s==='up'?'<b class="u">突破</b>':x.s==='dn'?'<b class="d">跌破</b>':'—')+'</td></tr>').join('');
+  const tbl=ser.map((x,i)=>'<tr'+(x.s!=='in'?' class="hit-'+x.s+'"':'')+'><td class="l"><span class="lg">'+(i+1)+'. </span>'+md(x.d)+'</td><td>'+fmtP(x.c)+'</td><td class="pc">'+fmtP(x.hi)+'</td><td class="'+(x.pH>0?'u':'d')+'">'+fmtPct(x.pH)+'<span class="sub">高 '+fmtP(x.hi)+'</span></td><td class="pc">'+fmtP(x.lo)+'</td><td class="'+(x.pL>=0?'u':'d')+'">'+fmtPct(x.pL)+'<span class="sub">低 '+fmtP(x.lo)+'</span></td><td class="pc">'+Math.round(x.pos*100)+'%</td><td class="l">'+(x.s==='up'?'<b class="u">突破<span class="lg"> '+st.n+' 日高點</span></b>':x.s==='dn'?'<b class="d">跌破<span class="lg"> '+st.n+' 日低點</span></b>':x.hint?'<span class="hint" style="margin:0">'+x.hint.replace('，收盤','<span class="lg">，收盤')+'</span></span>':'—')+'</td></tr>').join('');
   return '<div class="det-in">'+bigChart(ser)+
     '<div class="leg"><span><i class="k cl"></i>收盤</span><span><i class="k hl"></i>'+st.n+' 日高點（不含當天）</span><span><i class="k ll"></i>'+st.n+' 日低點（不含當天）</span><span><i class="dot fu"></i>突破日</span><span><i class="dot fd"></i>跌破日</span></div>'+
-    '<div class="dscroll"><table class="dtab"><thead><tr><th>日期</th><th>收盤</th><th>'+st.n+' 日高</th><th>距高點</th><th>'+st.n+' 日低</th><th>距低點</th><th>位置</th><th>當日</th></tr></thead><tbody>'+tbl+'</tbody></table></div></div>';
+    '<div class="dscroll"><table class="dtab"><thead><tr><th class="l">交易日</th><th>收盤</th><th class="pc">'+st.n+' 日高</th><th>距高點</th><th class="pc">'+st.n+' 日低</th><th>距低點</th><th class="pc">區間位置</th><th class="l">當日</th></tr></thead><tbody>'+tbl+'</tbody></table></div></div>';
 }
 
 let open={};
@@ -316,6 +340,19 @@ function render(){
       '</tr>'+(isO?'<tr class="det"><td colspan="8">'+detail(k)+'</td></tr>':'');
   }).join('');
 
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===st.view));
+  $('vSum').hidden=st.view==='day';$('days').hidden=st.view!=='day';
+  if(st.view==='day')$('days').innerHTML=list.map(({code,k})=>{
+    const nm=names[code]?' <span class="dnm">'+esc(names[code])+'</span>':'';
+    if(!k){const r=rows[code];return '<section class="dsec"><h2>'+esc(code)+nm+'</h2><p class="mute">'+(!r||r.loading?'讀取中…':'抓不到股價，請確認代號')+'</p></section>'}
+    const ser=k.tr.ser,ups=ser.filter(x=>x.s==='up').map(x=>md(x.d)),dns=ser.filter(x=>x.s==='dn').map(x=>md(x.d));
+    const f=ser[0];
+    return '<section class="dsec"><h2>'+esc(code)+nm+'</h2>'+
+      '<div class="vrd"><div class="'+(ups.length?'vu':'v0')+'">'+(ups.length?'▲ 有突破 '+st.n+' 日高點：'+ups.length+' 天（'+ups.join('、')+'）':'沒有突破 '+st.n+' 日高點')+'</div>'+
+      '<div class="'+(dns.length?'vd':'v0')+'">'+(dns.length?'▼ 有跌破 '+st.n+' 日低點：'+dns.length+' 天（'+dns.join('、')+'）':'沒有跌破 '+st.n+' 日低點')+'</div></div>'+
+      '<p class="chg">'+ser.length+' 個交易日內（'+md(f.d)+' → '+md(k.d)+'）：距高點 <b class="'+(f.pH>0?'u':'d')+'">'+fmtPct(f.pH)+'</b> → <b class="'+(k.pH>0?'u':'d')+'">'+fmtPct(k.pH)+'</b>；距低點 <b class="'+(f.pL>=0?'u':'d')+'">'+fmtPct(f.pL)+'</b> → <b class="'+(k.pL>=0?'u':'d')+'">'+fmtPct(k.pL)+'</b>；<b class="'+k.tr.cls+'">'+k.tr.lab+'</b></p>'+
+      detail(k)+'</section>';
+  }).join('');
   $('sum').innerHTML=st.codes.length?
     '<div class="tile u"><div class="k">今日突破 '+st.n+' 日高點</div><div class="v num">'+nu+' 檔</div></div>'+
     '<div class="tile d"><div class="k">今日跌破 '+st.n+' 日低點</div><div class="v num">'+nd+' 檔</div></div>'+
@@ -357,6 +394,7 @@ $('refBtn').onclick=()=>load(st.codes,true);
 $('tb').onclick=e=>{const b=e.target.closest('[data-op]');if(b){const c=b.dataset.op;open[c]=!open[c];render()}};
 $('chips').onclick=e=>{const c=e.target.dataset.rm;if(c){st.codes=st.codes.filter(x=>x!==c);status();render()}};
 $('segN').onclick=e=>{const v=e.target.dataset.v;if(v){st.n=+v;render()}};
+document.querySelector('.tabs').onclick=e=>{const v=e.target.dataset.v;if(v){st.view=v;render()}};
 $('segB').onclick=e=>{const v=e.target.dataset.v;if(v){st.b=v;render()}};
 document.querySelector('thead').onclick=e=>{const b=e.target.closest('button');if(b){st.sort=b.dataset.s;render()}};
 $('msort').onchange=e=>{st.sort=e.target.value;render()};
