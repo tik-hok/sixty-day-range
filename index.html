@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>60 日高低點檢查</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE work: a quick scan of many stocks against their recent range
+   COLOUR white ground, ink #101418, Taiwan convention red = up, green = down
+   LAYOUT laptop: code bar, then one table row per stock; phone: one card per stock */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5b6670,#9aa5af);--line:light-dark(#dde2e7,#2a3138);--panel:light-dark(#f5f7f9,#171c22);--up:light-dark(#d0262f,#ff6b6b);--dn:light-dark(#11804a,#3ccf86);--upz:light-dark(#fdecec,#3a1c1f);--dnz:light-dark(#e6f4ec,#14302a);--yel:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","Manrope",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-family:"Manrope",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+h1{font:800 clamp(28px,4vw,42px)/1.1 "Manrope","Noto Sans TC",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.lede{color:var(--mute);margin:0;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin-top:18px}
+.lab{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+.in{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.in:focus-within{outline:2px solid var(--ink);outline-offset:1px}
+.in input{flex:1;border:0;background:none;color:var(--ink);font:600 17px "Manrope","Noto Sans TC",sans-serif;padding:10px 0;min-height:44px;outline:0;width:100%}
+.addf{flex:1 1 320px;max-width:520px}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 15px "Noto Sans TC",sans-serif;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn:focus-visible,.seg button:focus-visible,.chip button:focus-visible,th button:focus-visible{outline:2px solid var(--up);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;border:0;border-left:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px "Manrope","Noto Sans TC",sans-serif;cursor:pointer;padding:0 14px}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 12px;font:700 15px "Manrope",sans-serif;background:var(--panel)}
+.chip button{border:0;background:none;color:var(--mute);font-size:18px;line-height:1;width:32px;height:32px;cursor:pointer;border-radius:50%}
+.chip button:hover{color:var(--ink);background:var(--line)}
+.src{font-size:14px;color:var(--mute);margin-top:10px}
+.src.err{color:var(--up)}
+.sum{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px}
+.tile .k{font-size:13px;color:var(--mute)}
+.tile .v{font:800 26px/1.1 "Manrope",sans-serif}
+.tile.u .v{color:var(--up)}.tile.d .v{color:var(--dn)}
+table{width:100%;border-collapse:collapse;margin-top:18px}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th{font-size:13px;font-weight:500;color:var(--mute);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:4px 2px}
+th button:hover{color:var(--ink)}
+th button[data-on]{color:var(--ink);font-weight:700}
+td .nm{font-size:13px;color:var(--mute);display:block;max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td .cd{font:800 18px "Manrope",sans-serif}
+.px{font:800 20px "Manrope",sans-serif}
+.dt{display:block;font-size:12px;color:var(--mute);font-family:"Manrope",sans-serif}
+.pct{font:800 18px "Manrope",sans-serif}
+.u{color:var(--up)}.d{color:var(--dn)}
+.pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap;background:var(--panel);color:var(--mute)}
+.pill.up{background:var(--up);color:#fff}
+.pill.dn{background:var(--dn);color:#fff}
+.hint{display:block;font-size:12px;color:var(--mute);margin-top:4px;white-space:nowrap}
+.rng{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--dnz),var(--upz));min-width:120px;margin:6px 0 2px}
+.rng i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.rng i.out{background:var(--yel);outline:2px solid var(--ink)}
+.rlab{display:flex;justify-content:space-between;font:500 12px "Manrope",sans-serif;color:var(--mute)}
+.err td{color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:22px;max-width:90ch}
+.empty{padding:30px 0;color:var(--mute)}
+@media (max-width:820px){
+  table,tbody,tr,td{display:block;width:100%}
+  thead{display:none}
+  tr{border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-bottom:12px}
+  td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;padding:9px 0}
+  td:last-child{border-bottom:0}
+  td::before{content:attr(data-l);font-size:13px;color:var(--mute);text-align:left;flex:none}
+  td:first-child::before{content:none}
+  td.rc{display:block}
+  td.rc::before{display:block;margin-bottom:4px}
+  .mob-sort{display:flex!important}
+}
+.mob-sort{display:none;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.mob-sort select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 15px "Noto Sans TC",sans-serif;padding:0 10px}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>60 日高低點檢查</h1>
+<p class="lede">一次輸入多檔股票，看最新收盤價距離近 60 個交易日的高點跌了多少、離低點漲了多少，以及有沒有突破高點或跌破低點。</p>
+
+<div class="bar">
+  <div class="addf">
+    <label class="lab" for="add">股票代號（台股輸入數字，美股輸入英文代號；可用空白或逗號一次貼上多檔）</label>
+    <div class="in"><input id="add" autocomplete="off" placeholder="例如 2330 2317 0050 AAPL" enterkeyhint="done"></div>
+  </div>
+  <button class="btn pri" id="addBtn">加入</button>
+  <button class="btn" id="refBtn">重新抓價</button>
+</div>
+
+<div class="bar">
+  <div><span class="lab">期間</span><div class="seg" id="segN"><button data-v="20">20 日</button><button data-v="60">60 日</button><button data-v="120">120 日</button></div></div>
+  <div><span class="lab">高低點依據</span><div class="seg" id="segB"><button data-v="hl">盤中最高／最低</button><button data-v="close">收盤價</button></div></div>
+</div>
+
+<div class="chips" id="chips"></div>
+<div class="src" id="src"></div>
+
+<div class="sum" id="sum"></div>
+
+<div class="mob-sort"><label class="lab" for="msort" style="margin:0">排序</label>
+<select id="msort"><option value="">輸入順序</option><option value="h">距高點（跌最深在前）</option><option value="l">距低點（漲最多在前）</option><option value="p">區間位置（最高在前）</option></select></div>
+
+<table>
+<thead><tr>
+<th><button data-s="">股票</button></th>
+<th>最新收盤</th>
+<th><span id="thH">60 日高點</span></th>
+<th><button data-s="h">距高點</button></th>
+<th><span id="thL">60 日低點</span></th>
+<th><button data-s="l">距低點</button></th>
+<th><button data-s="p">區間位置</button></th>
+<th>狀態</th>
+</tr></thead>
+<tbody id="tb"></tbody>
+</table>
+<div class="empty" id="empty" hidden>還沒有股票，請在上方輸入代號。</div>
+
+<p class="note">
+計算方式：取<b>最新一日之前</b>的 N 個交易日（不含最新一日）找出最高點與最低點，再用最新收盤價比較。<br>
+距高點 = 最新收盤 ÷ 高點 − 1（負數為離高點的跌幅，正數表示已漲過高點）；距低點 = 最新收盤 ÷ 低點 − 1（正數為離低點的漲幅，負數表示已跌破低點）。<br>
+「盤中曾突破／跌破」表示當天盤中價碰到過，但收盤沒有站上／守住。<br>
+股價來源：FinMind 公開資料的每日收盤（盤中不即時更新）。股價未做除權息還原，期間內若有除權息，高低點可能偏離。此頁為一般試算工具，不構成投資建議。紅色代表上漲，綠色代表下跌（台股慣例）。
+</p>
+</div></div>
+
+<script>
+const KEY='sdr-v1';
+const $=id=>document.getElementById(id);
+let st={codes:['2330','2317','0050'],n:60,b:'hl',sort:''};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.codes))st=Object.assign(st,s)}catch(e){}
+let rows={};   // code -> price rows (normalized) or {err}
+let names={};
+try{names=JSON.parse(localStorage.getItem(KEY+'-names'))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const ymd=d=>d.toISOString().slice(0,10);
+const isTW=c=>/^\d/.test(c);
+const fmtP=v=>!isFinite(v)?'—':v>=1000?v.toLocaleString('en-US',{maximumFractionDigits:0}):v>=100?v.toLocaleString('en-US',{maximumFractionDigits:1}):v.toLocaleString('en-US',{maximumFractionDigits:2});
+const fmtPct=v=>!isFinite(v)?'—':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(1)+'%';
+const md=s=>s?s.slice(5).replace('-','/'):'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function parseCodes(t){
+  return t.toUpperCase().split(/[\s,，、;；]+/).map(s=>s.trim().replace(/\.TW[O]?$/,'')).filter(s=>/^(\d{4,6}[A-Z]?|[A-Z][A-Z.\-]{0,9})$/.test(s));
+}
+
+const FM='https://api.finmindtrade.com/api/v4/data?';
+async function getJSON(url){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
+  try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}
+}
+async function fetchOne(code){
+  const tw=isTW(code);
+  const end=new Date(),start=new Date();start.setDate(start.getDate()-230);
+  const ds=tw?'TaiwanStockPrice':'USStockPrice';
+  const j=await getJSON(FM+'dataset='+ds+'&data_id='+encodeURIComponent(code)+'&start_date='+ymd(start)+'&end_date='+ymd(end));
+  if(j&&j.status&&j.status!==200)throw new Error(j.msg||'api');
+  const r=((j&&j.data)||[]).map(x=>tw?{d:x.date,o:+x.open,h:+x.max,l:+x.min,c:+x.close}:{d:x.date,o:+x.Open,h:+x.High,l:+x.Low,c:+x.Close}).filter(x=>x.c>0);
+  if(!r.length)throw new Error('no data');
+  r.forEach(x=>{if(!(x.h>0))x.h=x.c;if(!(x.l>0))x.l=x.c});
+  if(!names[code]){
+    try{const k=await getJSON(FM+'dataset='+(tw?'TaiwanStockInfo':'USStockInfo')+'&data_id='+encodeURIComponent(code));
+      const d=(k&&k.data)||[];const it=d[d.length-1];if(it&&it.stock_name){names[code]=String(it.stock_name).replace(/ Common Stock$/,'');localStorage.setItem(KEY+'-names',JSON.stringify(names))}}catch(e){}
+  }
+  return r;
+}
+
+function calc(code){
+  const r=rows[code];
+  if(!r||r.err||r.loading)return null;
+  const n=st.n;
+  const last=r[r.length-1];
+  const win=r.slice(Math.max(0,r.length-1-n),r.length-1);
+  if(!win.length)return null;
+  const useHL=st.b==='hl';
+  let hi=-Infinity,lo=Infinity,hiD='',loD='';
+  win.forEach(x=>{const h=useHL?x.h:x.c,l=useHL?x.l:x.c;if(h>=hi){hi=h;hiD=x.d}if(l<=lo){lo=l;loD=x.d}});
+  const c=last.c;
+  const pH=c/hi-1,pL=c/lo-1;
+  const pos=hi>lo?(c-lo)/(hi-lo):.5;
+  let s='in',hint='';
+  if(c>hi)s='up';else if(c<lo)s='dn';
+  else if(useHL&&last.h>hi)hint='盤中曾突破，收盤未站上';
+  else if(useHL&&last.l<lo)hint='盤中曾跌破，收盤有守住';
+  return {c,d:last.d,hi,hiD,lo,loD,pH,pL,pos,s,hint,short:win.length<n,len:win.length};
+}
+
+function render(){
+  document.querySelectorAll('#segN button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===st.n));
+  document.querySelectorAll('#segB button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.b));
+  $('thH').textContent=st.n+' 日高點';$('thL').textContent=st.n+' 日低點';
+  document.querySelectorAll('th button').forEach(b=>{if(b.dataset.s===st.sort)b.setAttribute('data-on','');else b.removeAttribute('data-on')});
+  $('msort').value=st.sort;
+  $('chips').innerHTML=st.codes.map(c=>'<span class="chip">'+esc(c)+'<button aria-label="移除 '+esc(c)+'" data-rm="'+esc(c)+'">×</button></span>').join('');
+  $('empty').hidden=st.codes.length>0;
+
+  const list=st.codes.map((code,i)=>({code,i,k:calc(code)}));
+  const key={h:x=>x.k?x.k.pH:Infinity,l:x=>x.k?-x.k.pL:Infinity,p:x=>x.k?-x.k.pos:Infinity}[st.sort];
+  if(key)list.sort((a,b)=>key(a)-key(b)||a.i-b.i);
+
+  let nu=0,nd=0,ni=0;
+  $('tb').innerHTML=list.map(({code,k})=>{
+    const r=rows[code],nm=names[code]?'<span class="nm">'+esc(names[code])+'</span>':'';
+    const first='<td><span class="cd">'+esc(code)+'</span>'+nm+'</td>';
+    if(!k){
+      const msg=!r||r.loading?'讀取中…':r.err?'抓不到股價，請確認代號':'資料不足';
+      return '<tr class="err">'+first+'<td colspan="7" data-l="">'+msg+'</td></tr>';
+    }
+    if(k.s==='up')nu++;else if(k.s==='dn')nd++;else ni++;
+    const pill=k.s==='up'?'<span class="pill up">突破 '+st.n+' 日高點</span>':k.s==='dn'?'<span class="pill dn">跌破 '+st.n+' 日低點</span>':'<span class="pill">區間內</span>';
+    const pos=Math.max(0,Math.min(1,k.pos));const out=k.pos<0||k.pos>1;
+    return '<tr>'+first+
+      '<td data-l="最新收盤"><span><span class="px num">'+fmtP(k.c)+'</span><span class="dt">'+md(k.d)+'</span></span></td>'+
+      '<td data-l="'+st.n+' 日高點"><span><span class="num">'+fmtP(k.hi)+'</span><span class="dt">'+md(k.hiD)+'</span></span></td>'+
+      '<td data-l="距高點"><span class="pct num '+(k.pH>0?'u':k.pH<0?'d':'')+'">'+fmtPct(k.pH)+'</span></td>'+
+      '<td data-l="'+st.n+' 日低點"><span><span class="num">'+fmtP(k.lo)+'</span><span class="dt">'+md(k.loD)+'</span></span></td>'+
+      '<td data-l="距低點"><span class="pct num '+(k.pL>0?'u':k.pL<0?'d':'')+'">'+fmtPct(k.pL)+'</span></td>'+
+      '<td data-l="區間位置" class="rc"><div class="rng" title="'+Math.round(k.pos*100)+'%"><i class="'+(out?'out':'')+'" style="left:'+(pos*100)+'%"></i></div><div class="rlab"><span>低</span><span class="num">'+Math.round(k.pos*100)+'%</span><span>高</span></div></td>'+
+      '<td data-l="狀態"><span>'+pill+(k.hint?'<span class="hint">'+k.hint+'</span>':'')+(k.short?'<span class="hint">僅 '+k.len+' 日資料</span>':'')+'</span></td>'+
+      '</tr>';
+  }).join('');
+
+  $('sum').innerHTML=st.codes.length?
+    '<div class="tile u"><div class="k">突破 '+st.n+' 日高點</div><div class="v num">'+nu+' 檔</div></div>'+
+    '<div class="tile d"><div class="k">跌破 '+st.n+' 日低點</div><div class="v num">'+nd+' 檔</div></div>'+
+    '<div class="tile"><div class="k">區間內</div><div class="v num">'+ni+' 檔</div></div>':'';
+  save();
+}
+
+async function load(codes,force){
+  const todo=codes.filter(c=>force||!rows[c]||rows[c].err);
+  if(!todo.length){render();return}
+  todo.forEach(c=>rows[c]={loading:true});
+  const src=$('src');src.className='src';src.textContent='讀取股價中…';render();
+  const res=await Promise.allSettled(todo.map(fetchOne));
+  res.forEach((r,i)=>{rows[todo[i]]=r.status==='fulfilled'?r.value:{err:true}});
+  status();render();
+}
+function status(){
+  const src=$('src');let date='',fail=[];
+  st.codes.forEach(c=>{const r=rows[c];if(!r)return;if(r.err)fail.push(c);else if(r.length){const d=r[r.length-1].d;if(d>date)date=d}});
+  const now=new Date();
+  src.textContent=(date?'最新資料日 '+date+'（更新於 '+now.getHours()+':'+String(now.getMinutes()).padStart(2,'0')+'）':'')+(fail.length?(date?'；':'')+'無法取得 '+fail.join('、')+' 的股價（代號錯誤或 FinMind 暫時忙碌，可稍後按「重新抓價」）':'');
+  src.className=fail.length?'src err':'src';
+}
+
+function addFromInput(){
+  const raw=$('add').value.toUpperCase().split(/[\s,，、;；]+/).filter(Boolean);
+  const cs=parseCodes($('add').value);
+  const bad=raw.filter(t=>!cs.includes(t.replace(/\.TW[O]?$/,'')));
+  if(!cs.length){$('src').className='src err';$('src').textContent=bad.length?'看不懂的代號：'+bad.join('、'):'請輸入股票代號';$('add').focus();return}
+  cs.forEach(c=>{if(!st.codes.includes(c))st.codes.push(c)});
+  $('add').value='';
+  load(cs,false).then(()=>{if(bad.length){$('src').className='src err';$('src').textContent+=($('src').textContent?'；':'')+'略過看不懂的代號：'+bad.join('、')}});
+}
+$('addBtn').onclick=addFromInput;
+$('add').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addFromInput()}});
+$('refBtn').onclick=()=>load(st.codes,true);
+$('chips').onclick=e=>{const c=e.target.dataset.rm;if(c){st.codes=st.codes.filter(x=>x!==c);status();render()}};
+$('segN').onclick=e=>{const v=e.target.dataset.v;if(v){st.n=+v;render()}};
+$('segB').onclick=e=>{const v=e.target.dataset.v;if(v){st.b=v;render()}};
+document.querySelector('thead').onclick=e=>{const b=e.target.closest('button');if(b){st.sort=b.dataset.s;render()}};
+$('msort').onchange=e=>{st.sort=e.target.value;render()};
+
+render();
+load(st.codes,true);
+</script>
+</body>
+</html>
